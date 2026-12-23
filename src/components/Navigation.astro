@@ -1,4 +1,8 @@
 ---
+interface Props {
+  immersive?: boolean;
+}
+const { immersive = false } = Astro.props;
 const currentPath = Astro.url.pathname;
 
 const links = [
@@ -9,11 +13,18 @@ const links = [
 ];
 ---
 
-<nav id="main-nav" class="fixed top-0 left-0 right-0 z-40 bg-[#FAFAF8] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
+<nav
+  id="main-nav"
+  data-immersive={immersive}
+  class:list={[
+    'fixed top-0 left-0 right-0 z-40 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
+    !immersive && 'bg-(--color-bg)',
+  ]}
+>
   <div class="max-w-[1400px] mx-auto px-6 md:px-10 py-5 flex items-center justify-between">
     <!-- Logo / Name -->
     <a href="/" class="group" data-astro-prefetch>
-      <span class="font-[Cormorant_Garamond] text-xl md:text-2xl font-light tracking-tight text-[--color-text] transition-opacity duration-300 group-hover:opacity-60">
+      <span class="font-display text-xl md:text-2xl text-(--color-text)">
         Jaron Röhl
       </span>
     </a>
@@ -25,8 +36,8 @@ const links = [
           href={link.href}
           data-astro-prefetch
           class:list={[
-            'text-sm tracking-wide transition-opacity duration-300 hover:opacity-60',
-            currentPath === link.href ? 'opacity-100' : 'opacity-70',
+            'text-base underline-offset-[0.35em] decoration-1 hover:underline',
+            currentPath.startsWith(link.href) && 'underline',
           ]}
         >
           {link.label}
@@ -52,6 +63,8 @@ const links = [
       id="mobile-menu-btn"
       class="md:hidden relative w-11 h-11 flex flex-col justify-center items-center gap-1.5"
       aria-label="Menü öffnen"
+      aria-expanded="false"
+      aria-controls="mobile-menu"
     >
       <span class="menu-line w-6 h-[2px] bg-[#2C2C2C] transition-all duration-300 origin-center"></span>
       <span class="menu-line w-6 h-[2px] bg-[#2C2C2C] transition-all duration-300 origin-center"></span>
@@ -60,7 +73,7 @@ const links = [
 </nav>
 
 <!-- Mobile Menu Overlay (outside nav so it's not affected by nav translateY) -->
-<div id="mobile-menu" class="fixed inset-0 z-50 bg-[#FAFAF8] flex flex-col items-center justify-center gap-8 opacity-0 pointer-events-none transition-opacity duration-500 md:hidden">
+<div id="mobile-menu" inert class="fixed inset-0 z-50 bg-[#FAFAF8] flex flex-col items-center justify-center gap-8 opacity-0 pointer-events-none transition-opacity duration-500 md:hidden">
   <button
     id="mobile-menu-close"
     class="absolute top-5 right-6 w-11 h-11 flex items-center justify-center"
@@ -75,7 +88,7 @@ const links = [
     <a
       href={link.href}
       data-astro-prefetch
-      class="font-[Cormorant_Garamond] text-3xl font-light tracking-tight opacity-80 hover:opacity-100 transition-opacity duration-300"
+      class="font-display text-4xl"
     >
       {link.label}
     </a>
@@ -96,7 +109,12 @@ const links = [
 </div>
 
 <script>
+  let listeners: AbortController | undefined;
+
   function initNav() {
+    listeners?.abort();
+    listeners = new AbortController();
+    const { signal } = listeners;
     const nav = document.getElementById('main-nav');
     const menuBtn = document.getElementById('mobile-menu-btn');
     const menuClose = document.getElementById('mobile-menu-close');
@@ -104,43 +122,42 @@ const links = [
 
     if (!nav || !menuBtn || !mobileMenu || !menuClose) return;
 
-    // Hide/show nav on scroll
-    let lastScroll = 0;
-    let ticking = false;
+    // Beim Hinunterscrollen ausblenden, im Rundgang bleibt sie stehen
+    if (!nav.hasAttribute('data-immersive')) {
+      let lastScroll = scrollY;
+      window.addEventListener(
+        'scroll',
+        () => {
+          nav.style.transform = scrollY > lastScroll && scrollY > 100 ? 'translateY(-100%)' : '';
+          lastScroll = scrollY;
+        },
+        { passive: true, signal }
+      );
+    }
 
-    window.addEventListener('scroll', () => {
-      if (!ticking) {
-        requestAnimationFrame(() => {
-          const currentScroll = window.scrollY;
-          if (currentScroll > lastScroll && currentScroll > 100) {
-            nav.style.transform = 'translateY(-100%)';
-          } else {
-            nav.style.transform = 'translateY(0)';
-          }
-          lastScroll = currentScroll;
-          ticking = false;
-        });
-        ticking = true;
-      }
-    });
-
-    // Mobile menu toggle
-    menuBtn.addEventListener('click', () => {
-      mobileMenu.classList.remove('opacity-0', 'pointer-events-none');
-      mobileMenu.classList.add('opacity-100', 'pointer-events-auto');
-      document.body.style.overflow = 'hidden';
-    });
-
-    const closeMenu = () => {
-      mobileMenu.classList.add('opacity-0', 'pointer-events-none');
-      mobileMenu.classList.remove('opacity-100', 'pointer-events-auto');
-      document.body.style.overflow = '';
+    const setMenu = (open: boolean) => {
+      mobileMenu.classList.toggle('opacity-0', !open);
+      mobileMenu.classList.toggle('pointer-events-none', !open);
+      mobileMenu.inert = !open;
+      menuBtn.setAttribute('aria-expanded', String(open));
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (open) menuClose.focus();
+    };
+    const close = () => {
+      setMenu(false);
+      menuBtn.focus({ preventScroll: true });
     };
 
-    menuClose.addEventListener('click', closeMenu);
-    mobileMenu.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', closeMenu);
-    });
+    menuBtn.addEventListener('click', () => setMenu(true), { signal });
+    menuClose.addEventListener('click', close, { signal });
+    mobileMenu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenu(false), { signal }));
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && !mobileMenu.inert) close();
+      },
+      { signal }
+    );
   }
 
   initNav();

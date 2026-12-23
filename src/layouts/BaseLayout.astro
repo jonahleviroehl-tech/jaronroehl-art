@@ -3,14 +3,18 @@ import { ClientRouter } from 'astro:transitions';
 import Navigation from '../components/Navigation.astro';
 import Footer from '../components/Footer.astro';
 import '../styles/global.css';
+import roman from '@fontsource/old-standard-tt/files/old-standard-tt-latin-400-normal.woff2?url';
+import italic from '@fontsource/old-standard-tt/files/old-standard-tt-latin-400-italic.woff2?url';
 
 interface Props {
   title: string;
   description?: string;
   ogImage?: string;
+  /** Startseite: Navigation liegt transparent über dem Rundgang */
+  immersive?: boolean;
 }
 
-const { title, description = 'Fine Art Portfolio — Ölmalerei, Portraits, Zeichnungen', ogImage } = Astro.props;
+const { title, description = 'Fine Art Portfolio — Ölmalerei, Portraits, Zeichnungen', ogImage, immersive = false } = Astro.props;
 const fullTitle = title === 'Home' ? 'Jaron Röhl — Fine Art' : `${title} — Jaron Röhl`;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const socialImage = ogImage ? new URL(ogImage, Astro.site).href : new URL('/images/MannvonStuhl/A6703562.JPG', Astro.site).href;
@@ -44,9 +48,9 @@ const socialImage = ogImage ? new URL(ogImage, Astro.site).href : new URL('/imag
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialImage} />
 
-    <!-- Preload critical fonts -->
-    <link rel="preload" href="https://fonts.gstatic.com/s/cormorantgaramond/v16/co3YmX5slCNuHLi8bLeY9MK7whWMhyjQEl5fsQ.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="https://cdn.fontshare.com/wf/CJTMFOYV5OWXMSDWKPAQBEFOW36BSFX5/HUPPMVYRVST7BNGTMVWQHRVYDUQFNWSH/KBBULDFBFAMYRQNLGBMHPB6SUQAYB73G.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Schriften liegen auf dem eigenen Server -->
+    <link rel="preload" href={roman} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={italic} as="font" type="font/woff2" crossorigin />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{fullTitle}</title>
@@ -107,88 +111,37 @@ const socialImage = ogImage ? new URL(ogImage, Astro.site).href : new URL('/imag
       "image": socialImage
     })} />
   </head>
-  <body class="bg-[--color-bg] text-[--color-text] min-h-[100dvh]">
-    <Navigation />
+  <body class="bg-(--color-bg) text-(--color-text) min-h-[100dvh]">
+    <Navigation immersive={immersive} />
     <main>
       <slot />
     </main>
     <Footer />
 
     <script>
-      import { gsap } from 'gsap';
-      import { ScrollTrigger } from 'gsap/ScrollTrigger';
+      // Inhalte beim Hereinscrollen einblenden
+      let observer: IntersectionObserver | undefined;
 
-      gsap.registerPlugin(ScrollTrigger);
-
-      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      function initAnimations() {
-        ScrollTrigger.getAll().forEach((t) => t.kill());
-
-        if (prefersReducedMotion) {
-          document.querySelectorAll('[data-reveal]').forEach((el) => {
-            (el as HTMLElement).style.opacity = '1';
-            (el as HTMLElement).style.transform = 'none';
-          });
-          return;
-        }
-
-        // Reveal animations for [data-reveal] elements
-        const reveals = document.querySelectorAll('[data-reveal]');
-        if (reveals.length) {
-          gsap.set(reveals, { opacity: 0, y: 30 });
-
-          ScrollTrigger.batch(reveals, {
-            onEnter: (batch) => {
-              gsap.to(batch, {
-                opacity: 1,
-                y: 0,
-                duration: 0.8,
-                ease: 'power2.out',
-                stagger: 0.12,
-              });
-            },
-            start: 'top 88%',
-            once: true,
-          });
-
-          // Catch elements already in viewport on load (e.g. after view transition)
-          ScrollTrigger.refresh();
-        }
-
-        // Hero parallax
-        const heroImg = document.querySelector('[data-parallax]');
-        if (heroImg) {
-          gsap.to(heroImg, {
-            yPercent: 15,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: heroImg.closest('section') || heroImg,
-              start: 'top top',
-              end: 'bottom top',
-              scrub: 0.6,
-            },
-          });
-        }
-      }
-
-      // Safety: if any [data-reveal] is still invisible after 2s, force show
-      function scheduleRevealSafety() {
-        setTimeout(() => {
-          document.querySelectorAll('[data-reveal]').forEach((el) => {
-            if (getComputedStyle(el).opacity === '0') {
-              (el as HTMLElement).style.opacity = '1';
-              (el as HTMLElement).style.transform = 'none';
+      function initReveal() {
+        observer?.disconnect();
+        observer = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (!e.isIntersecting) continue;
+              e.target.classList.add('revealed');
+              observer!.unobserve(e.target);
             }
-          });
-        }, 2000);
+          },
+          { rootMargin: '0px 0px -8% 0px' }
+        );
+        document.querySelectorAll('[data-reveal]').forEach((el) => observer!.observe(el));
       }
 
-      initAnimations();
-      scheduleRevealSafety();
+      document.documentElement.classList.add('js');
+      initReveal();
       document.addEventListener('astro:after-swap', () => {
-        requestAnimationFrame(initAnimations);
-        scheduleRevealSafety();
+        document.documentElement.classList.add('js');
+        initReveal();
       });
     </script>
   </body>

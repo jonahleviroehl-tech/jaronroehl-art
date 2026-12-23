@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import artworks from '../../data/artworks.json';
+import { stops } from '../../data/rundgang';
 
 export function getStaticPaths() {
   return artworks.map((artwork) => ({
@@ -14,6 +15,9 @@ const { artwork } = Astro.props;
 const description = artwork.description
   ? artwork.description
   : `${artwork.title} — ${artwork.medium}${artwork.dimensions ? `, ${artwork.dimensions}` : ''} von Jaron Röhl, Künstler aus Lübeck`;
+
+// Ort im Rundgang: eigene Stellwand oder Salon
+const place = stops.some((s) => s.work.id === artwork.id) ? artwork.id : 'salon';
 
 const breadcrumbs = [
   { name: 'Startseite', url: 'https://jaronroehl-art.de/' },
@@ -78,10 +82,10 @@ const [widthStr, heightStr] = artwork.dimensions
 
   <section class="pt-32 pb-24 md:pt-40 md:pb-40 max-w-[1000px] mx-auto px-6 md:px-10">
     <!-- Breadcrumb Navigation -->
-    <nav class="mb-8 text-sm text-[--color-text-muted]" aria-label="Breadcrumb" data-reveal>
-      <a href="/gallery" class="hover:text-[--color-text] transition-colors duration-300">Galerie</a>
+    <nav class="mb-8 text-lg text-(--color-text-muted)" aria-label="Breadcrumb" data-reveal>
+      <a href="/gallery" class="hover:text-(--color-text) transition-colors duration-300">Galerie</a>
       <span class="mx-2">/</span>
-      <span class="text-[--color-text]">{artwork.title}</span>
+      <span class="text-(--color-text)">{artwork.title}</span>
     </nav>
 
     <!-- Main Image -->
@@ -93,19 +97,19 @@ const [widthStr, heightStr] = artwork.dimensions
           aria-label={`Blog-Beitrag zu ${artwork.title} lesen`}
         >
           <img
-            src={`/images/${artwork.folder}/${artwork.images[0]}`}
+            src={`/walk/${artwork.id}-l.webp`}
             alt={`${artwork.title} — ${artwork.medium}${artwork.dimensions ? `, ${artwork.dimensions}` : ''} von Jaron Röhl`}
             class="w-full h-auto transition-opacity duration-500 group-hover:opacity-90"
             loading="eager"
             decoding="async"
           />
-          <span class="pointer-events-none absolute bottom-4 right-4 bg-[--color-bg]/85 backdrop-blur-sm px-4 py-2 text-xs tracking-widest uppercase text-[--color-text] opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-            Zum Blog-Beitrag →
+          <span class="pointer-events-none absolute bottom-4 right-4 bg-(--color-bg)/85 backdrop-blur-sm px-4 py-2 text-(--color-text) opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+            Zum Blog-Beitrag
           </span>
         </a>
       ) : (
         <img
-          src={`/images/${artwork.folder}/${artwork.images[0]}`}
+          src={`/walk/${artwork.id}-l.webp`}
           alt={`${artwork.title} — ${artwork.medium}${artwork.dimensions ? `, ${artwork.dimensions}` : ''} von Jaron Röhl`}
           class="w-full h-auto"
           loading="eager"
@@ -117,9 +121,9 @@ const [widthStr, heightStr] = artwork.dimensions
     <!-- Detail Images -->
     {artwork.images.length > 1 && (
       <div class="grid grid-cols-3 sm:grid-cols-4 gap-3 mt-4" data-reveal>
-        {artwork.images.slice(1).map((img: string) => (
+        {artwork.images.slice(1).map((_: string, i: number) => (
           <img
-            src={`/images/${artwork.folder}/${img}`}
+            src={`/walk/${artwork.id}-d${i + 1}.webp`}
             alt={`${artwork.title} — ${artwork.medium} von Jaron Röhl — Detailansicht`}
             class="w-full h-auto object-cover aspect-square"
             loading="lazy"
@@ -130,30 +134,28 @@ const [widthStr, heightStr] = artwork.dimensions
     )}
 
     <!-- Artwork Info -->
-    <div class="mt-8 border-t border-[--color-border] pt-6" data-reveal>
-      <h1 class="font-[Cormorant_Garamond] text-3xl md:text-4xl font-light tracking-tight mb-3">
+    <div class="mt-8 border-t border-(--color-border) pt-6" data-reveal>
+      <h1 class="text-4xl md:text-5xl italic mb-3">
         {artwork.title}
       </h1>
-      <p class="text-sm text-[--color-text-muted]">
-        {artwork.medium}{artwork.dimensions ? ` — ${artwork.dimensions}` : ''} — {artwork.year}
+      <p class="text-lg text-(--color-text-muted)">
+        {[artwork.medium, artwork.dimensions?.replace(' x ', ' × '), artwork.year].filter(Boolean).join(', ')}
       </p>
 
       {artwork.description && (
-        <p class="mt-6 text-[--color-text] leading-relaxed max-w-[55ch]">
+        <p class="mt-6 text-(--color-text) leading-relaxed max-w-[55ch]">
           {artwork.description}
         </p>
       )}
     </div>
 
     {artwork.relatedBlogSlug && (
-      <div class="mt-8 border-t border-[--color-border] pt-6" data-reveal>
-        <p class="text-xs tracking-widest uppercase text-[--color-text-muted] mb-3">Zum Werk</p>
+      <div class="mt-8 border-t border-(--color-border) pt-6" data-reveal>
         <a
           href={`/blog/${artwork.relatedBlogSlug}`}
-          class="group inline-flex items-baseline gap-3 font-[Cormorant_Garamond] text-xl md:text-2xl font-light tracking-tight text-[--color-text] hover:opacity-70 transition-opacity duration-300"
+          class="text-xl underline decoration-1 underline-offset-[0.25em]"
         >
           <span>Mehr über die Entstehung im Blog</span>
-          <span class="text-sm transition-transform duration-300 group-hover:translate-x-1">→</span>
         </a>
       </div>
     )}
@@ -162,15 +164,15 @@ const [widthStr, heightStr] = artwork.dimensions
     <div class="mt-8 flex flex-col sm:flex-row gap-4" data-reveal>
       <a
         href={`/contact?artwork=${artwork.id}`}
-        class="inline-block text-sm tracking-wide border border-[--color-text] px-6 py-3 hover:bg-[--color-text] hover:text-[--color-bg] transition-all duration-300 text-center"
+        class="button"
       >
         Werk anfragen
       </a>
       <a
-        href="/gallery"
-        class="inline-block text-sm tracking-wide border border-[--color-border] px-6 py-3 hover:border-[--color-text] transition-all duration-300 text-center text-[--color-text-muted] hover:text-[--color-text]"
+        href={`/#${place}`}
+        class="button button-quiet"
       >
-        Zurück zur Galerie
+        Im Rundgang zeigen
       </a>
     </div>
   </section>

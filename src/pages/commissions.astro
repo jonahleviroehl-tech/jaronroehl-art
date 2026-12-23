@@ -5,12 +5,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 <BaseLayout title="Kommissionen" description="Auftragsarbeiten von Jaron Röhl — Portraits, Gemälde, Zeichnungen und individuelle Projekte">
   <section class="pt-32 pb-24 md:pt-40 md:pb-40 max-w-[1000px] mx-auto px-6 md:px-10">
     <h1
-      class="text-4xl md:text-6xl lg:text-7xl font-light tracking-tighter mb-8"
+      class="text-4xl md:text-6xl lg:text-7xl font-light mb-8"
       data-reveal
     >
       Kommissionen
     </h1>
-    <p class="text-lg text-[--color-text-muted] max-w-[55ch] leading-relaxed mb-16 md:mb-24" data-reveal>
+    <p class="text-lg text-(--color-text-muted) max-w-[55ch] leading-relaxed mb-16 md:mb-24" data-reveal>
       Ich nehme Auftragsarbeiten an — von Portraits über Gemälde bis hin zu
       individuellen Projekten. Jede Arbeit entsteht in persönlicher Absprache.
     </p>
@@ -26,9 +26,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           { title: 'Zeichnungen', desc: 'Detaillierte Zeichnungen und Studien auf Papier.' },
           { title: 'Individuelle Projekte', desc: 'Logos, Illustrationen und kreative Konzepte nach Ihren Vorstellungen.' },
         ].map((item) => (
-          <div class="border-t border-[--color-border] pt-6" data-reveal>
-            <h3 class="font-[Cormorant_Garamond] text-xl font-light mb-2">{item.title}</h3>
-            <p class="text-sm text-[--color-text-muted] leading-relaxed">{item.desc}</p>
+          <div class="border-t border-(--color-border) pt-6" data-reveal>
+            <h3 class="font-display text-xl font-light mb-2">{item.title}</h3>
+            <p class="text-base text-(--color-text-muted) leading-relaxed">{item.desc}</p>
           </div>
         ))}
       </div>
@@ -45,13 +45,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           { step: '03', title: 'Umsetzung', desc: 'Ich arbeite an Ihrem Werk und halte Sie über den Fortschritt auf dem Laufenden.' },
           { step: '04', title: 'Übergabe', desc: 'Das fertige Werk wird sicher verpackt und an Sie übergeben oder versendet.' },
         ].map((item) => (
-          <div class="flex gap-6 items-start border-t border-[--color-border] pt-6" data-reveal>
-            <span class="text-3xl md:text-4xl font-[Cormorant_Garamond] font-light text-[--color-accent-beige] shrink-0">
+          <div class="flex gap-6 items-start border-t border-(--color-border) pt-6" data-reveal>
+            <span class="text-3xl md:text-4xl font-display font-light text-(--color-accent-beige) shrink-0">
               {item.step}
             </span>
             <div>
-              <h3 class="font-[Cormorant_Garamond] text-xl font-light mb-1">{item.title}</h3>
-              <p class="text-sm text-[--color-text-muted] leading-relaxed">{item.desc}</p>
+              <h3 class="font-display text-xl font-light mb-1">{item.title}</h3>
+              <p class="text-base text-(--color-text-muted) leading-relaxed">{item.desc}</p>
             </div>
           </div>
         ))}
@@ -59,8 +59,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
 
     <!-- Pricing note -->
-    <div class="border-t border-[--color-border] pt-8 mb-16" data-reveal>
-      <p class="text-[--color-text-muted] leading-relaxed max-w-[55ch]">
+    <div class="border-t border-(--color-border) pt-8 mb-16" data-reveal>
+      <p class="text-(--color-text-muted) leading-relaxed max-w-[55ch]">
         Es gibt keine festen Preise — jedes Werk ist einzigartig und wird
         individuell besprochen. Auftragsarbeiten für Kunden aus Lübeck, Hamburg, Schleswig-Holstein und ganz Deutschland.
         Kontaktieren Sie mich für ein unverbindliches Gespräch.
@@ -71,7 +71,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <div data-reveal>
       <a
         href="/contact"
-        class="inline-block text-sm tracking-wide border border-[--color-text] px-8 py-4 hover:bg-[--color-text] hover:text-[--color-bg] transition-all duration-300"
+        class="button"
       >
         Anfrage stellen
       </a>

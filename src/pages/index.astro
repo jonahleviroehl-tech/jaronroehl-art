@@ -1,85 +1,571 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import artworks from '../data/artworks.json';
+import { altText, caption, isPaper, salon, scaleOf, stops, type Artwork } from '../data/rundgang';
+import sharp from 'sharp';
 
-const heroArtwork = artworks.find((a) => a.hero);
-const featuredArtworks = artworks.filter((a) => a.featured && !a.hero);
+// Seitenverhältnis aus der erzeugten Fassung lesen (EXIF-Drehung ist dort schon eingerechnet)
+const aspectOf = async (a: Artwork) => {
+  const { width, height } = await sharp(`public/walk/${a.id}-s.webp`).metadata();
+  return +(width! / height!).toFixed(4);
+};
+const measure = (list: Artwork[]) => Promise.all(list.map(aspectOf));
+const stopAspects = await measure(stops.map((s) => s.work));
+const salonAspects = await measure(salon);
+const numbers = ['null', 'eine', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
+const salonCount = numbers[salon.length] ?? String(salon.length);
+const plan = [
+  { id: 'eingang', name: 'Eingang' },
+  ...stops.map(({ work }) => ({ id: work.id, name: work.title })),
+  { id: 'salon', name: 'Salon' },
+];
 ---
 
-<BaseLayout title="Home" description="Jaron Röhl — Bildender Künstler aus Lübeck. Ölmalerei, Portraits und Zeichnungen. Originale kaufen und Auftragsarbeiten anfragen.">
-  <!-- Hero — the full painting scrolls naturally, content overlaid -->
-  {heroArtwork && (
-    <section class="relative">
-      <!-- The painting at its natural aspect ratio, full width -->
-      <img
-        src={`/images/${heroArtwork.folder}/${heroArtwork.images[0]}`}
-        alt={`${heroArtwork.title} — ${heroArtwork.medium}${heroArtwork.dimensions ? `, ${heroArtwork.dimensions}` : ''} von Jaron Röhl`}
-        class="w-full h-auto block"
-        loading="eager"
-        decoding="async"
-      />
+<BaseLayout
+  title="Home"
+  description="Jaron Röhl, bildender Künstler aus Lübeck. Gehen Sie durch seine Galerie: Ölbilder, Portraits und Zeichnungen. Originale kaufen und Auftragsarbeiten anfragen."
+  immersive
+>
+  <div class="walk" id="walk">
+    <script is:inline data-astro-rerun>
+      // Vor dem ersten Bildaufbau entscheiden: Rundgang in 3D oder ruhige Seite mit Bildern
+      if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const walk = document.currentScript.parentElement;
+        walk.classList.add('on');
+        // Kommt das Programm nicht an, bleiben die Bilder trotzdem sichtbar
+        setTimeout(() => walk.classList.contains('ready') || walk.classList.remove('on'), 9000);
+      }
+    </script>
 
-      <!-- Title overlaid at the top of the painting -->
-      <div class="absolute inset-0 flex flex-col items-center justify-start pt-28 md:pt-36">
-        <div data-reveal>
-          <h1 class="text-5xl md:text-7xl lg:text-9xl font-light tracking-tighter text-white mix-blend-difference text-center">
-            Jaron Röhl
-          </h1>
-          <p class="mt-3 text-sm md:text-base tracking-[0.3em] uppercase text-white/70 mix-blend-difference font-light text-center">
-            Fine Art
-          </p>
-        </div>
+    <canvas aria-hidden="true"></canvas>
+
+    <header class="stop" id="eingang" data-stop>
+      <h1>Jaron Röhl</h1>
+      <div class="intro" data-label>
+        <p>Malerei und Zeichnung<br />aus Lübeck</p>
+        <a class="button" href={`#${stops[0].work.id}`} data-enter>Eintreten</a>
       </div>
+    </header>
 
-      <!-- Quote overlaid at the bottom of the painting -->
-      <div class="absolute inset-x-0 bottom-0 pb-12 md:pb-20">
-        <div class="max-w-[800px] mx-auto px-6 md:px-10" data-reveal>
-          <p class="font-[Cormorant_Garamond] text-xl md:text-2xl lg:text-3xl font-light leading-relaxed text-center text-white mix-blend-difference">
-            Kunst als stille Beobachtung — zwischen Realismus und dem Surrealen,
-            entstehen Werke, die zum Verweilen einladen.
-          </p>
-        </div>
-      </div>
-    </section>
-  )}
-
-  <!-- Featured Works -->
-  <section class="bg-[--color-bg] pt-20 md:pt-32 pb-24 md:pb-40">
-    <div class="max-w-[1400px] mx-auto px-6 md:px-10">
-      <div class="flex items-center justify-between mb-12" data-reveal>
-        <h2 class="text-3xl md:text-4xl font-light">Ausgewählte Werke</h2>
-        <a
-          href="/gallery"
-          class="text-sm tracking-wide text-[--color-text-muted] hover:text-[--color-text] transition-colors duration-300 border-b border-[--color-border] pb-0.5"
+    {
+      stops.map(({ work, wall }, i) => (
+        <section
+          class="stop"
+          id={work.id}
+          data-stop
+          data-work={work.id}
+          data-aspect={stopAspects[i]}
+          data-scale={scaleOf(work).toFixed(3)}
+          data-paper={isPaper(work) ? '1' : '0'}
+          data-wall={wall}
         >
-          Alle Werke
-        </a>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
-        {featuredArtworks.map((artwork) => (
-          <a
-            href={`/gallery/${artwork.id}`}
-            class="group block"
-            data-reveal
-          >
-            <div class="overflow-hidden">
-              <img
-                src={`/images/${artwork.folder}/${artwork.images[0]}`}
-                alt={`${artwork.title} — ${artwork.medium}${artwork.dimensions ? `, ${artwork.dimensions}` : ''} von Jaron Röhl`}
-                class="w-full h-auto object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            {artwork.title && (
-              <p class="mt-3 font-[Cormorant_Garamond] text-sm text-[--color-text-muted] tracking-wide">
-                {artwork.title}
-              </p>
-            )}
+          <a class="picture" href={`/gallery/${work.id}`}>
+            <img src={`/walk/${work.id}-l.webp`} alt={altText(work)} loading="lazy" decoding="async" />
           </a>
-        ))}
+          <div class="label" data-label>
+            <h2>{work.title}</h2>
+            <p>{caption(work)}</p>
+            <p class="links">
+              <a href={`/gallery/${work.id}`}>Werk ansehen</a>
+              <a href={`/contact?artwork=${work.id}`}>Anfragen</a>
+            </p>
+          </div>
+        </section>
+      ))
+    }
+
+    <section class="stop salon" id="salon" data-stop>
+      <div class="label on-red" data-label>
+        <h2>Der Salon</h2>
+        <p>
+          Hier {salon.length === 1 ? 'hängt' : 'hängen'} {salonCount} weitere {salon.length === 1 ? 'Arbeit' : 'Arbeiten'}.
+          <span class="hint">Tippen Sie ein Bild an.</span>
+        </p>
+        <p class="names">
+          {salon.map((work) => <button type="button" data-show={work.id}>{work.title}</button>)}
+        </p>
       </div>
-    </div>
-  </section>
+      {
+        salon.map((work, i) => (
+          <article class="piece">
+            <a class="picture" href={`/gallery/${work.id}`}>
+              <img src={`/walk/${work.id}-s.webp`} alt={altText(work)} loading="lazy" decoding="async" />
+            </a>
+            <div
+              class="label on-red"
+              data-close={work.id}
+              data-aspect={salonAspects[i]}
+              data-scale={scaleOf(work).toFixed(3)}
+              data-paper={isPaper(work) ? '1' : '0'}
+            >
+              <h3>{work.title}</h3>
+              <p>{caption(work)}</p>
+              <p class="links">
+                <a href={`/gallery/${work.id}`}>Werk ansehen</a>
+                <a href={`/contact?artwork=${work.id}`}>Anfragen</a>
+              </p>
+            </div>
+          </article>
+        ))
+      }
+    </section>
+
+    <nav class="plan" aria-label="Saalplan">
+      <ol>
+        {
+          plan.map((p, i) => (
+            <li class:list={[i === 0 && 'door', i === plan.length - 1 && 'end']}>
+              <a href={`#${p.id}`} data-goto aria-label={p.name} title={p.name} />
+            </li>
+          ))
+        }
+      </ol>
+      <span class="track" aria-hidden="true"><span class="dot" data-dot></span></span>
+    </nav>
+
+    <button class="back" type="button" data-back>Zurücktreten</button>
+
+    <section class="exit" data-exit>
+      <h2>Ein Werk mitnehmen</h2>
+      <p>
+        Meine Bilder sind käuflich. Bei Interesse oder Fragen können Sie mich jederzeit kontaktieren,
+        auch für ein Portrait oder ein Bild nach Ihrer Idee.
+      </p>
+      <p class="actions">
+        <a class="button" href="/contact">Werk anfragen</a>
+        <a href="/commissions">Auftragsarbeit besprechen</a>
+        <a href="/gallery">Alle Werke im Überblick</a>
+      </p>
+    </section>
+  </div>
 </BaseLayout>
+
+<script>
+  import { startWalk } from '../walk';
+
+  let end: (() => void) | undefined;
+  let losses = 0;
+  const begin = () => {
+    end?.();
+    end = undefined;
+    const root = document.getElementById('walk');
+    if (!root?.classList.contains('on')) return;
+    end = startWalk(root);
+    // Handys nehmen ruhenden Seiten manchmal den Grafikspeicher weg: neu aufbauen, sobald man zurück ist
+    root.addEventListener(
+      'walk:lost',
+      () => {
+        end = undefined;
+        const old = root.querySelector('canvas')!;
+        old.replaceWith(old.cloneNode());
+        if (++losses > 3) return root.classList.remove('on');
+        const again = () => {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', again);
+          begin();
+        };
+        document.addEventListener('visibilitychange', again);
+        again();
+      },
+      { once: true }
+    );
+  };
+  document.addEventListener('astro:page-load', begin);
+  document.addEventListener('astro:before-swap', () => {
+    end?.();
+    end = undefined;
+  });
+</script>
+
+<style is:global>
+  /* ── Ohne 3D: eine ruhige Folge von Bildern ── */
+  .walk {
+    --gutter: clamp(1.25rem, 5vw, 4rem);
+  }
+  .walk canvas,
+  .walk .plan,
+  .walk .back,
+  .walk .hint,
+  .walk .names {
+    display: none;
+  }
+  .walk .stop {
+    max-width: 62rem;
+    margin-inline: auto;
+    padding: clamp(3rem, 9vh, 6rem) var(--gutter);
+  }
+  .walk #eingang {
+    padding-top: 9rem;
+  }
+  .walk h1 {
+    font-size: clamp(3.5rem, 15vw, 9rem);
+  }
+  .walk .picture img {
+    width: auto;
+    max-width: 100%;
+    max-height: 82vh;
+  }
+  .walk .piece {
+    margin-top: 4rem;
+  }
+  .walk .label {
+    margin-top: 1.25rem;
+  }
+
+  /* ── Wandtexte ── */
+  .walk .label h2,
+  .walk .label h3 {
+    font-size: 1.75rem;
+    font-style: italic;
+    line-height: 1.15;
+  }
+  .walk .label p {
+    margin-top: 0.35rem;
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+  .walk .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+  }
+  .walk .links a,
+  .walk .names button {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+  .walk .links a {
+    padding-block: 0.6rem;
+  }
+
+  /* ── Mit 3D ── */
+  html:has(.walk.on),
+  html:has(.walk.on) body {
+    background: #ece5d8; /* Putzton, färbt in Safari auch die Statusleiste */
+  }
+  @media (pointer: coarse) {
+    html:has(.walk.on) {
+      scroll-snap-type: y mandatory;
+    }
+    .walk.on .stop,
+    .walk.on .exit {
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+    html:has(.walk.on) footer {
+      scroll-snap-align: end;
+    }
+  }
+  .walk.on {
+    background: #1d1a17;
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .walk.on canvas {
+    /* sticky statt fixed: So reicht der Raum in Safari bis unter die Adressleiste */
+    display: block;
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100lvh;
+    margin-bottom: -100vh;
+    margin-bottom: -100lvh;
+    opacity: 0;
+  }
+  /* Safari färbt seine Leisten nach diesem Hintergrund: heller Holzton, in der Nahsicht dunkel */
+  .walk.on.ready:not([data-near]) {
+    background: #bfae9b;
+  }
+  html:has(.walk[data-near]),
+  html:has(.walk[data-near]) body {
+    background: #1d1a17;
+  }
+  .walk.on.ready canvas {
+    opacity: 1;
+  }
+  .walk.on[data-near='zoom'] {
+    touch-action: none;
+    cursor: grab;
+  }
+  .walk.on .stop {
+    height: 100vh;
+    height: 100svh;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .walk.on .picture {
+    display: none;
+  }
+  .walk.on .piece {
+    margin: 0;
+  }
+
+  .walk.on .label {
+    position: fixed;
+    z-index: 10;
+    top: 0;
+    left: 0;
+    margin: 0;
+    width: min(86vw, 21rem);
+    color: var(--color-text);
+    transform-origin: 0 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .walk.on [data-shown] {
+    will-change: transform, opacity;
+  }
+  .walk.on .label.on-red {
+    color: #f7efe4;
+  }
+  .walk.on [data-shown][data-live] {
+    pointer-events: auto;
+  }
+  .walk.on .hint {
+    display: inline;
+  }
+  /* Hochformat: Man tippt die Bilder selbst an. Die Liste ist dann nur für die Tastatur da. */
+  .walk.on .names {
+    display: block;
+    position: absolute;
+    top: 100%;
+    line-height: 1.9;
+  }
+  .walk.on .names:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .walk.on .names button:not(:last-child) {
+    margin-right: 0.8em;
+  }
+
+  .walk.on h1 {
+    position: fixed;
+    z-index: 5;
+    inset: 24svh 0 auto;
+    text-align: center;
+    color: #cfa66a;
+    letter-spacing: 0.04em;
+    transition: opacity 0.7s;
+    pointer-events: none;
+  }
+  .walk.on.ready h1 {
+    opacity: 0;
+  }
+  /* Die Eintrittskarte: Papier mit Abriss */
+  .walk .intro {
+    display: inline-flex;
+    align-items: stretch;
+    margin-top: 1.5rem;
+    background: #faf8f4;
+    color: var(--color-text);
+  }
+  .walk .intro p {
+    align-self: center;
+    padding: 0.7rem 1.1rem;
+    font-size: 1.0625rem;
+    line-height: 1.25;
+  }
+  .walk.on .intro {
+    position: fixed;
+    z-index: 10;
+    left: 50%;
+    top: calc(100svh - 1.25rem);
+    margin: 0;
+    translate: -50% -100%;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Am Eingang steht der Name schon in der Wand */
+  #main-nav[data-immersive] a[href='/'] {
+    transition: opacity 0.5s;
+  }
+  html:has(.walk.on:not([data-inside])) #main-nav a[href='/']:not(:focus-visible) {
+    opacity: 0;
+  }
+
+  /* ── Saalplan: Grundriss der Halle, der Punkt sind Sie ── */
+  .walk.on .plan {
+    display: block;
+    position: fixed;
+    z-index: 15;
+    left: 50%;
+    top: calc(100svh - 0.75rem);
+    width: 13rem;
+    height: 2.75rem;
+    translate: -50% -100%;
+    background: #faf8f4;
+    color: var(--color-text);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s, visibility 0.5s, color 0.5s;
+  }
+  .walk.on[data-inside]:not([data-near]):not([data-out]) .plan {
+    opacity: 1;
+    visibility: visible;
+  }
+  .walk .plan ol {
+    display: flex;
+    height: 100%;
+  }
+  .walk .plan li {
+    position: relative;
+    flex: 1;
+  }
+  .walk .plan a {
+    position: absolute;
+    inset: 0;
+  }
+  .walk .plan li:not(.door):not(.end)::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: calc(50% - 9px);
+    width: 2px;
+    height: 9px;
+    background: currentColor;
+  }
+  .walk .plan li:not(.door):not(.end):nth-child(odd)::before {
+    top: 50%;
+  }
+  .walk .plan .track {
+    position: absolute;
+    pointer-events: none;
+    inset: calc(50% - 10px) calc(100% / 14) calc(50% - 10px);
+    border: solid currentColor;
+    border-width: 1px 0;
+    container-type: inline-size;
+  }
+  .walk .plan .track::before,
+  .walk .plan .track::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+  .walk .plan .track::before {
+    left: 0;
+    border-left: 1px solid;
+    clip-path: polygon(0 0, 100% 0, 100% 28%, 0 28%, 0 72%, 100% 72%, 100% 100%, 0 100%);
+  }
+  .walk .plan .track::after {
+    right: 0;
+    border-right: 3px solid var(--color-red);
+  }
+  .walk .plan .dot {
+    position: absolute;
+    left: -4px;
+    top: calc(50% - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-red);
+    box-shadow: 0 0 0 2px #faf6ee;
+  }
+
+  .walk.on .back {
+    display: block;
+    position: fixed;
+    z-index: 15;
+    left: 50%;
+    top: calc(100svh - 1.25rem);
+    translate: -50% -100%;
+    padding: 0.7rem 1.4rem 0.75rem;
+    background: #faf8f4;
+    color: var(--color-text);
+    font-size: 1.0625rem;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.4s, visibility 0.4s;
+  }
+  .walk.on[data-near] .back {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* ── Ausgang ── */
+  html:has(.walk.on) footer {
+    position: relative;
+    z-index: 20;
+    margin-top: 0;
+    background: var(--color-bg);
+  }
+  #main-nav[data-immersive] {
+    transition: opacity 0.5s, visibility 0.5s, background-color 0.3s;
+  }
+  /* Ganz nah am Bild stört die Navigation, „Zurücktreten“ führt wieder hin */
+  html:has(.walk[data-near]) #main-nav {
+    opacity: 0;
+    visibility: hidden;
+  }
+  html:has(.walk[data-gone]) #main-nav {
+    background: var(--color-bg);
+  }
+  .walk .exit {
+    position: relative;
+    z-index: 20;
+    display: grid;
+    align-content: center;
+    gap: 1.5rem;
+    min-height: 88svh;
+    padding: 6rem var(--gutter);
+    background: var(--color-bg);
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .walk .exit > * {
+    width: 100%;
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+  .walk .exit h2 {
+    font-size: clamp(2.25rem, 8vw, 4rem);
+  }
+  .walk .exit p {
+    font-size: 1.1875rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  .walk .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+  }
+  .walk .actions a:not(.button) {
+    padding-block: 0.6rem;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  @media (max-width: 350px) {
+    .walk .intro p,
+    .walk .intro .button {
+      padding-inline: 0.8rem;
+    }
+  }
+  @media (min-aspect-ratio: 9/10) {
+    .walk.on .label {
+      width: 18rem;
+    }
+    .walk.on .label h2,
+    .walk.on .label h3 {
+      font-size: 2.125rem;
+    }
+  }
+  @media (min-aspect-ratio: 9/10) and (min-height: 540px) {
+    .walk.on .names,
+    .walk.on .names:not(:focus-within) {
+      position: static;
+      margin-top: 1rem;
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+</style>
